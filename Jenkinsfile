@@ -9,6 +9,10 @@ pipeline {
        go "1.27.3"
     }
 
+    environment {
+        IMAGE = "docker.io/jedizr/cs406-app:${BUILD_NUMBER}"
+    }
+
     stages {
         stage('Version') {
             steps {
@@ -20,19 +24,29 @@ pipeline {
                 sh "go test ./..."
             }
         }
-        stage('Build') {
+        stage('Docker Image Build and Push') {
             steps {
-                sh "go build main.go"
+                withCredentials([usernamePassword(credentialsId: 'dockerhub',
+                        usernameVariable: 'HUB_USER', passwordVariable: 'HUB_TOKEN')]) {
+                    sh '''
+                        set +x
+                        printf '%s' "$HUB_TOKEN" | docker login --username "$HUB_USER" --password-stdin
+                        docker build -t "$IMAGE" .
+                        docker push "$IMAGE"
+                        docker logout
+                    '''
+                }
             }
         }
         stage('Deploy') {
             steps {
-                withCredentials([sshUserPrivateKey(
-                    credentialsId: 'target-ssh',
-                    keyFileVariable: 'SSH_KEY',
-                    usernameVariable: 'SSH_USER'
-                )]) {
-                    sh 'ansible-playbook -i hosts.ini --private-key=$SSH_KEY --user=$SSH_USER playbook.yml'
+                withCredentials([sshUserPrivateKey(credentialsId: 'target-ssh',
+                        keyFileVariable: 'SSH_KEY', usernameVariable: 'SSH_USER')]) {
+                    sh '''
+                        ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes \
+                            -i "$SSH_KEY" "$SSH_USER"@docker \
+                            "docker pull $IMAGE; docker rm -f cs406-app 2>/dev/null; docker run -d --name cs406-app -p 4444:4444 $IMAGE"
+                    '''
                 }
             }
         }
