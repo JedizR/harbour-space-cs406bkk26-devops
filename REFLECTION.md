@@ -14,3 +14,15 @@ The stripped build. go build -ldflags='-s -w' shrank the binary from 9,789,554 b
 ## What's still unclear?
 
 I don't fully understand why a pure Go program needs libc. go version -m ./main shows CGO_ENABLED=1, and I know the net package can use the system's C resolver for DNS, but I can't yet say which parts of net/http actually call into libc, or what will be lost when building with CGO_ENABLED=0.
+
+---
+
+# Reflection — docker-build-deploy
+
+## What does an orchestrator do with a HEALTHCHECK?
+
+Docker Swarm acts on it: a service task reporting unhealthy gets killed and rescheduled, while plain Docker only records the status and does nothing.
+
+## Why pin the base image by digest?
+
+Pinning prevents golang:1.27.3 being re-pushed upstream and my unchanged Dockerfile silently building on different bytes, at the cost of having to bump the digest by hand when the base gets patched.
