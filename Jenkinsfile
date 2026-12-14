@@ -38,18 +38,16 @@ pipeline {
                 }
             }
         }
-        stage('Deploy') {
+        stage('Deploy to Kubernetes') {
             steps {
-                withCredentials([sshUserPrivateKey(credentialsId: 'target-ssh',
-                        keyFileVariable: 'SSH_KEY', usernameVariable: 'SSH_USER')]) {
+                withKubeConfig([credentialsId: 'kubernetes-token', serverUrl: 'https://kubernetes:6443']) {
                     sh '''
-                        ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes \
-                            -i "$SSH_KEY" "$SSH_USER"@docker "
-                                set -e
-                                docker pull $IMAGE
-                                docker rm -f cs406-app 2>/dev/null || true
-                                docker run -d --name cs406-app -p 4444:4444 $IMAGE
-                            "
+                        set -e
+                        sed "s|image: .*|image: $IMAGE|" pod.yaml > /tmp/pod.yaml
+                        kubectl apply --overwrite=true -f /tmp/pod.yaml
+                        kubectl apply -f svc.yaml
+                        kubectl wait --for=condition=Ready pod/myapp --timeout=120s
+                        kubectl get pod myapp -o wide
                     '''
                 }
             }
