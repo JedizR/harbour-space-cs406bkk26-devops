@@ -10,7 +10,7 @@ pipeline {
     }
 
     environment {
-        IMAGE = "docker.io/jedizr/cs406-app:${BUILD_NUMBER}"
+        IMAGE = "ttl.sh/jedizr-cs406-${BUILD_NUMBER}:1h"
     }
 
     stages {
@@ -26,16 +26,11 @@ pipeline {
         }
         stage('Docker Image Build and Push') {
             steps {
-                withCredentials([usernamePassword(credentialsId: 'dockerhub',
-                        usernameVariable: 'HUB_USER', passwordVariable: 'HUB_TOKEN')]) {
-                    sh '''
-                        set +x
-                        printf '%s' "$HUB_TOKEN" | docker login --username "$HUB_USER" --password-stdin
-                        docker build -t "$IMAGE" .
-                        docker push "$IMAGE"
-                        docker logout
-                    '''
-                }
+                sh '''
+                    set -e
+                    docker build -t "$IMAGE" .
+                    docker push "$IMAGE"
+                '''
             }
         }
         stage('Deploy to Kubernetes') {
