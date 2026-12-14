@@ -10,7 +10,7 @@ pipeline {
     }
 
     environment {
-        IMAGE = "docker.io/jedizr/cs406-app:${BUILD_NUMBER}"
+        IMAGE = "ttl.sh/jedizr-cs406-${BUILD_NUMBER}:1h"
     }
 
     stages {
@@ -26,30 +26,23 @@ pipeline {
         }
         stage('Docker Image Build and Push') {
             steps {
-                withCredentials([usernamePassword(credentialsId: 'dockerhub',
-                        usernameVariable: 'HUB_USER', passwordVariable: 'HUB_TOKEN')]) {
-                    sh '''
-                        set +x
-                        printf '%s' "$HUB_TOKEN" | docker login --username "$HUB_USER" --password-stdin
-                        docker build -t "$IMAGE" .
-                        docker push "$IMAGE"
-                        docker logout
-                    '''
-                }
+                sh '''
+                    set -e
+                    docker build -t "$IMAGE" .
+                    docker push "$IMAGE"
+                '''
             }
         }
-        stage('Deploy') {
+        stage('Deploy to Kubernetes') {
             steps {
-                withCredentials([sshUserPrivateKey(credentialsId: 'target-ssh',
-                        keyFileVariable: 'SSH_KEY', usernameVariable: 'SSH_USER')]) {
+                withKubeConfig([credentialsId: 'kubernetes-token', serverUrl: 'https://kubernetes:6443']) {
                     sh '''
-                        ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o IdentitiesOnly=yes \
-                            -i "$SSH_KEY" "$SSH_USER"@docker "
-                                set -e
-                                docker pull $IMAGE
-                                docker rm -f cs406-app 2>/dev/null || true
-                                docker run -d --name cs406-app -p 4444:4444 $IMAGE
-                            "
+                        set -e
+                        sed "s|image: .*|image: $IMAGE|" pod.yaml > /tmp/pod.yaml
+                        kubectl apply --overwrite=true -f /tmp/pod.yaml
+                        kubectl apply -f svc.yaml
+                        kubectl wait --for=condition=Ready pod/myapp --timeout=120s
+                        kubectl get pod myapp -o wide
                     '''
                 }
             }

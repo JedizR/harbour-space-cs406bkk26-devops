@@ -26,3 +26,15 @@ Docker Swarm acts on it: a service task reporting unhealthy gets killed and resc
 ## Why pin the base image by digest?
 
 Pinning prevents golang:1.27.3 being re-pushed upstream and my unchanged Dockerfile silently building on different bytes, at the cost of having to bump the digest by hand when the base gets patched.
+
+---
+
+# Reflection — deploy-to-kubernetes
+
+## What does each probe control that the other doesn't?
+
+Readiness only removes the Pod from the Service's endpoints while it keeps running, whereas liveness kills and restarts the container, so a deadlocked process that still accepts TCP is recovered by liveness alone.
+
+## Why set both requests and limits?
+
+With neither the Pod is BestEffort and is OOM-killed first under node pressure, and with limits but no requests Kubernetes copies the limits into requests, reserving my full ceiling on every node.
