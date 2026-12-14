@@ -10,7 +10,7 @@ pipeline {
     }
 
     environment {
-        IMAGE = "ttl.sh/jedizr-cs406-${BUILD_NUMBER}:1h"
+        EC2_HOST = "56.10.7.46"
     }
 
     stages {
@@ -24,25 +24,36 @@ pipeline {
                 sh "go test ./..."
             }
         }
-        stage('Docker Image Build and Push') {
+        stage('Build') {
             steps {
-                sh '''
-                    set -e
-                    docker build -t "$IMAGE" .
-                    docker push "$IMAGE"
-                '''
+                sh "CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o main main.go"
             }
         }
-        stage('Deploy to Kubernetes') {
+        stage('Deploy to EC2') {
             steps {
-                withKubeConfig([credentialsId: 'kubernetes-token', serverUrl: 'https://kubernetes:6443']) {
+                withCredentials([sshUserPrivateKey(credentialsId: 'ec2-ssh',
+                        keyFileVariable: 'SSH_KEY', usernameVariable: 'SSH_USER')]) {
                     sh '''
                         set -e
-                        sed "s|image: .*|image: $IMAGE|" pod.yaml > /tmp/pod.yaml
-                        kubectl apply --overwrite=true -f /tmp/pod.yaml
-                        kubectl apply -f svc.yaml
-                        kubectl wait --for=condition=Ready pod/myapp --timeout=120s
-                        kubectl get pod myapp -o wide
+                        OPTS="-o StrictHostKeyChecking=accept-new -o IdentitiesOnly=yes -o ConnectTimeout=5 -i $SSH_KEY"
+
+                        for i in $(seq 1 24); do
+                            ssh $OPTS "$SSH_USER@$EC2_HOST" true && break
+                            echo "waiting for sshd on $EC2_HOST ($i)"
+                            sleep 5
+                        done
+
+                        scp $OPTS main ec2.service "$SSH_USER@$EC2_HOST:/home/$SSH_USER/"
+                        ssh $OPTS "$SSH_USER@$EC2_HOST" "
+                            set -e
+                            chmod +x /home/$SSH_USER/main
+                            sudo mv /home/$SSH_USER/ec2.service /etc/systemd/system/main.service
+                            sudo systemctl daemon-reload
+                            sudo systemctl enable main.service
+                            sudo systemctl restart main.service
+                            sleep 2
+                            curl -sf http://localhost:4444/
+                        "
                     '''
                 }
             }
