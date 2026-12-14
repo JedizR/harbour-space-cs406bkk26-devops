@@ -25,7 +25,6 @@ variable "public_key_path" {
 
 variable "ssh_cidr" {
   type    = string
-  default = "0.0.0.0/0"
 }
 
 data "aws_ami" "ubuntu" {

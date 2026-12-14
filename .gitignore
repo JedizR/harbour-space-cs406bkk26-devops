@@ -4,3 +4,4 @@ terraform/.terraform/
 *.tfstate
 *.tfstate.*
 .terraform.lock.hcl
+terraform/terraform.tfvars

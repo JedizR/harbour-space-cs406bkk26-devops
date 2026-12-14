@@ -38,3 +38,19 @@ Readiness only removes the Pod from the Service's endpoints while it keeps runni
 ## Why set both requests and limits?
 
 With neither the Pod is BestEffort and is OOM-killed first under node pressure, and with limits but no requests Kubernetes copies the limits into requests, reserving my full ceiling on every node.
+
+---
+
+# Reflection — deployment-to-cloud
+
+## What did the Terraform plan catch that the console would have hidden?
+
+It rejected t2.micro as not free-tier-eligible on my account before anything launched, which the console's instance-type dropdown would have let me pick and fail on later.
+
+## What was more annoying in Terraform than in the console?
+
+The console generates a key pair and hands you the .pem in one click, whereas aws_key_pair only imports a public key, so I had to ssh-keygen first and move the private half into Jenkins myself.
+
+## What does :22 open to the world cost, and what does locking it down cost?
+
+A public sshd draws internet-wide credential-stuffing scans within minutes, so one weak key is enough; narrowing it to my laptop's /32 breaks the Jenkins deploy, which runs from the playground's network.
