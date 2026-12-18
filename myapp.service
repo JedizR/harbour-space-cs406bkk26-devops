@@ -1,10 +1,11 @@
 [Unit]
-Description=Go Web App
+Description=Node Web App
 After=network.target
 
 [Service]
 User=laborant
-ExecStart=/home/laborant/main
+WorkingDirectory=/home/laborant/app
+ExecStart=/usr/bin/node /home/laborant/app/index.js
 Restart=on-failure
 
 [Install]

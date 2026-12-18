@@ -1,7 +1,5 @@
-/main
-/main-*
-terraform/.terraform/
-*.tfstate
-*.tfstate.*
-.terraform.lock.hcl
-terraform/terraform.tfvars
+node_modules/
+npm-debug.log*
+*.tar
+k8s.rendered.yaml
+.DS_Store
